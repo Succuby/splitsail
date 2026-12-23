@@ -1,7 +1,7 @@
 //! Measures the connected screens.
 
-use tessera_core::geom::Rect;
-use tessera_core::screens::Shape;
+use splitsail_core::geom::Rect;
+use splitsail_core::screens::Shape;
 use windows::Win32::Devices::Display::*;
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::*;
@@ -126,7 +126,7 @@ pub fn measure() -> Vec<Monitor> {
 }
 
 /// Test builds can treat one real screen as several, each with another zoom:
-/// `tessera --pretend-screens 4`.
+/// `splitsail --pretend-screens 4`.
 #[cfg(debug_assertions)]
 pub mod pretend {
     use super::*;

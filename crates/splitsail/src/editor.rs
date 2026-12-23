@@ -3,9 +3,9 @@
 use crate::gfx::{Canvas, LINE, NAVY, Painter, WHITE, alpha};
 use crate::screen::Monitor;
 use crate::win::key_down;
-use tessera_core::config::{Layout, Layouts};
-use tessera_core::geom::Rect;
-use tessera_core::layout::{Axis, Divider, Node};
+use splitsail_core::config::{Layout, Layouts};
+use splitsail_core::geom::Rect;
+use splitsail_core::layout::{Axis, Divider, Node};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;

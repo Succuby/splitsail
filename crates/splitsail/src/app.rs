@@ -1,4 +1,4 @@
-//! What Tessera does with each event.
+//! What Splitsail does with each event.
 
 use crate::editor::{Editor, Mouse, Outcome};
 use crate::gfx::{Canvas, LINE, NAVY, WHITE, alpha};
@@ -8,10 +8,10 @@ use crate::win;
 use crate::{shell, shell::Event};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use tessera_core::config::{Config, Layouts, parse_color};
-use tessera_core::geom::Rect;
-use tessera_core::hotkey;
-use tessera_core::select::{self, Dir};
+use splitsail_core::config::{Config, Layouts, parse_color};
+use splitsail_core::geom::Rect;
+use splitsail_core::hotkey;
+use splitsail_core::select::{self, Dir};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Power::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -118,7 +118,7 @@ impl App {
         self.adopt_screens(false);
         self.register_keys(&mut problems);
         if !problems.is_empty() {
-            shell::notify(self.main, "Check the Tessera settings", &problems.join("\n"));
+            shell::notify(self.main, "Check the Splitsail settings", &problems.join("\n"));
         }
     }
 
@@ -159,7 +159,7 @@ impl App {
         }
     }
 
-    /// Returns false when Tessera should close.
+    /// Returns false when Splitsail should close.
     pub fn handle(&mut self, event: Event) -> bool {
         match event {
             Event::DragStart(h) => self.drag_start(handle(h)),
@@ -259,7 +259,7 @@ impl App {
         }
     }
 
-    /// Gives screens Tessera has not seen before a grid that suits them.
+    /// Gives screens Splitsail has not seen before a grid that suits them.
     fn adopt_screens(&mut self, tell: bool) {
         let mut new = Vec::new();
         for m in &self.monitors {
@@ -428,8 +428,8 @@ impl App {
         if !win::place(hwnd, to, area) {
             shell::notify(
                 self.main,
-                "Windows did not let Tessera move that window",
-                "It probably runs as administrator. Run Tessera as administrator to move it too.",
+                "Windows did not let Splitsail move that window",
+                "It probably runs as administrator. Run Splitsail as administrator to move it too.",
             );
             return;
         }
@@ -662,7 +662,7 @@ impl App {
             (0, String::new(), false),
             (SETTINGS, "Open settings folder".into(), false),
             (RELOAD, "Reload settings".into(), false),
-            (QUIT, "Quit Tessera".into(), false),
+            (QUIT, "Quit Splitsail".into(), false),
         ]);
         match shell::popup_menu(self.main, &items) {
             EDIT => self.edit(),

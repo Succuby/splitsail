@@ -1,4 +1,4 @@
-//! Everything in Tessera that needs no Windows calls, so it can be tested alone.
+//! Everything in Splitsail that needs no Windows calls, so it can be tested alone.
 
 pub mod config;
 pub mod geom;

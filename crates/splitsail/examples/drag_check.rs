@@ -1,16 +1,16 @@
-//! Checks a running Tessera for real: opens a window, drags it with the mouse and
+//! Checks a running Splitsail for real: opens a window, drags it with the mouse and
 //! presses the shortcuts, and looks where the window ends up.
 //!
-//! It moves the mouse for a few seconds. Start Tessera with fresh settings first:
-//!   tessera --settings <empty folder>
-//!   cargo run -p tessera --example drag_check
+//! It moves the mouse for a few seconds. Start Splitsail with fresh settings first:
+//!   splitsail --settings <empty folder>
+//!   cargo run -p splitsail --example drag_check
 //!
 //! Several screens on one, in a debug build:
-//!   tessera --settings <folder> --pretend-screens 4
-//!   cargo run -p tessera --example drag_check -- <folder> 4
+//!   splitsail --settings <folder> --pretend-screens 4
+//!   cargo run -p splitsail --example drag_check -- <folder> 4
 
 use std::sync::atomic::{AtomicI32, Ordering};
-use tessera_core::{config::Layouts, geom::Rect};
+use splitsail_core::{config::Layouts, geom::Rect};
 use std::{process::exit, thread::sleep, time::Duration};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -144,7 +144,7 @@ fn check_screens(h: HWND, folder: &str, count: usize, work: Rect, check: &mut dy
     let zone = last.tree.zones(screens[count - 1], gap)[0];
     let reset = || unsafe { SetWindowPos(h, None, 500, 300, 640, 400, SWP_NOZORDER | SWP_NOACTIVATE).unwrap() };
     let plug = |n: isize| unsafe {
-        let main = FindWindowW(w!("TesseraMain"), None).unwrap();
+        let main = FindWindowW(w!("SplitsailMain"), None).unwrap();
         PostMessageW(Some(main), WM_APP + 2, WPARAM(99), LPARAM(n)).unwrap();
         sleep(Duration::from_millis(1200));
     };
@@ -161,8 +161,8 @@ fn check_screens(h: HWND, folder: &str, count: usize, work: Rect, check: &mut dy
 fn main() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap();
-        if FindWindowW(w!("TesseraMain"), None).is_err() {
-            println!("Tessera is not running");
+        if FindWindowW(w!("SplitsailMain"), None).is_err() {
+            println!("Splitsail is not running");
             exit(2);
         }
         // The window needs its own message loop while this thread drives the mouse.
@@ -172,14 +172,14 @@ fn main() {
             let class = WNDCLASSW {
                 lpfnWndProc: Some(proc),
                 hInstance: inst,
-                lpszClassName: w!("TesseraCheck"),
+                lpszClassName: w!("SplitsailCheck"),
                 hbrBackground: HBRUSH(6 as _),
                 hCursor: LoadCursorW(None, IDC_ARROW).unwrap(),
                 ..Default::default()
             };
             RegisterClassW(&class);
             let style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
-            let h = CreateWindowExW(WS_EX_TOPMOST, w!("TesseraCheck"), w!("Tessera check"), style, 500, 300, 640, 400, None, None, Some(inst), None).unwrap();
+            let h = CreateWindowExW(WS_EX_TOPMOST, w!("SplitsailCheck"), w!("Splitsail check"), style, 500, 300, 640, 400, None, None, Some(inst), None).unwrap();
             let _ = SetForegroundWindow(h);
             tx.send(h.0 as isize).unwrap();
             let mut m = MSG::default();

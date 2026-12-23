@@ -77,7 +77,7 @@ impl Shape {
         tree.zones(Rect::new(0, 0, w, h), 0).iter().all(|z| z.w() >= SMALL.0 && z.h() >= SMALL.1)
     }
 
-    /// The grid Tessera starts a new screen with.
+    /// The grid Splitsail starts a new screen with.
     pub fn suggest(&self) -> Grid {
         let (w, h) = self.room();
         let wide = w as f32 / h.max(1) as f32;

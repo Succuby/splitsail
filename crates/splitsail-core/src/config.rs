@@ -1,11 +1,11 @@
-//! Two files: `config.toml` belongs to the user and Tessera never rewrites it;
+//! Two files: `config.toml` belongs to the user and Splitsail never rewrites it;
 //! `layouts.toml` is written by the layout editor.
 
 use crate::layout::Node;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::Path};
 
-pub const DEFAULT_CONFIG: &str = r##"# Tessera settings. After a change, choose "Reload settings" in the tray menu.
+pub const DEFAULT_CONFIG: &str = r##"# Splitsail settings. After a change, choose "Reload settings" in the tray menu.
 
 [zones]
 # true: hold Shift while dragging a window to see the zones.

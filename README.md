@@ -1,9 +1,17 @@
-# Tessera
+# Splitsail
 
 Window tools for Windows 11 in one small program, written in Rust. Black and dark blue.
 
 The idea comes from [Microsoft PowerToys](https://github.com/microsoft/PowerToys).
-Tessera is written from scratch and contains none of its code.
+Splitsail is written from scratch and contains none of its code.
+
+**Beta.** Works on the PC it was made on; not tried yet with several real screens.
+
+## Install
+
+Download `Splitsail.exe` from [Releases](https://github.com/Succuby/splitsail/releases) and run it.
+There is nothing to install: it sits in the tray. To remove it, quit it there and delete the file and
+`%APPDATA%\Splitsail`. It is not signed, so Windows may show a warning.
 
 ## What it does
 
@@ -42,7 +50,7 @@ Tessera is written from scratch and contains none of its code.
 | Win+Ctrl+Alt+E | Layout editor |
 | Win+Ctrl+T | Always on top, on or off |
 
-All can be changed in `config.toml`. The tray menu opens its folder, `%APPDATA%\Tessera`.
+All can be changed in `config.toml`. The tray menu opens its folder, `%APPDATA%\Splitsail`.
 
 ## Layouts are text
 
@@ -56,23 +64,23 @@ is a wide zone on the left with two stacked on the right.
 
     .\build.ps1 -Test
 
-makes `dist\tessera.exe`. `crates/tessera/examples/drag_check.rs` tests a running
-Tessera with the real mouse and keyboard.
+makes `dist\splitsail.exe`. `crates/splitsail/examples/drag_check.rs` tests a running
+Splitsail with the real mouse and keyboard.
 
-- `crates/tessera-core`: layouts, picking zones, settings. No Windows calls, so all of it is unit tested
-- `crates/tessera`: windows, drawing, input, tray
+- `crates/splitsail-core`: layouts, picking zones, settings. No Windows calls, so all of it is unit tested
+- `crates/splitsail`: windows, drawing, input, tray
 
 ## Limits
 
 - Windows does not let a normal program move windows that run as administrator.
-  Run Tessera as administrator for that
+  Run Splitsail as administrator for that
 - Several screens and other zooms are tested only with pretend screens on one real one:
-  `tessera --pretend-screens 4` in a debug build. Not tried yet with real ones
+  `splitsail --pretend-screens 4` in a debug build. Not tried yet with real ones
 - A program that refuses to be as small as its zone stays bigger, but is kept on its screen
 
 ## Compared with PowerToys
 
-| PowerToys | Tessera |
+| PowerToys | Splitsail |
 |---|---|
 | FancyZones | Done. Not yet: reopen programs in their last zone, switch between windows in one zone |
 | Always On Top | Done, without the lasting border |
@@ -82,3 +90,7 @@ Tessera with the real mouse and keyboard.
 | Command Palette / Run, Workspaces, Keyboard Manager, Advanced Paste, Peek | Later: large |
 | PowerRename, Image Resizer, File Locksmith, New+, Hosts, Environment Variables, Registry Preview | Later: ordinary windows, a better fit for a file manager |
 | File Explorer add-ons, Command Not Found, Mouse Without Borders | Not planned for now |
+
+## License
+
+Apache 2.0, see [LICENSE](LICENSE). Libraries inside: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

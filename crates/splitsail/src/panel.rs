@@ -3,10 +3,10 @@
 use crate::editor::Mouse;
 use crate::gfx::{Canvas, Color, LINE, NAVY, Painter, WHITE, alpha};
 use crate::screen::Monitor;
-use tessera_core::config::Layouts;
-use tessera_core::geom::Rect;
-use tessera_core::layout::Node;
-use tessera_core::screens::{self, Grid};
+use splitsail_core::config::Layouts;
+use splitsail_core::geom::Rect;
+use splitsail_core::layout::Node;
+use splitsail_core::screens::{self, Grid};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{IDC_ARROW, LoadCursorW, SetCursor};

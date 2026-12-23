@@ -1,16 +1,18 @@
 [workspace]
 resolver = "3"
-members = ["crates/tessera-core", "crates/tessera"]
+members = ["crates/splitsail-core", "crates/splitsail"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-tessera-core = { path = "crates/tessera-core" }
+splitsail-core = { path = "crates/splitsail-core" }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
+winresource = "0.1"
 
 [profile.release]
 lto = "thin"

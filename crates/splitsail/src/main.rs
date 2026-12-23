@@ -15,16 +15,16 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, w};
 
-const USAGE: &str = "tessera                  start, in the tray\n\
-tessera edit             open the layout editor\n\
-tessera screens          manage all screens\n\
-tessera layout <number>  switch layout on the screen under the mouse\n\
-tessera reload           read the settings again\n\
-tessera quit             close Tessera\n\n\
+const USAGE: &str = "splitsail                  start, in the tray\n\
+splitsail edit             open the layout editor\n\
+splitsail screens          manage all screens\n\
+splitsail layout <number>  switch layout on the screen under the mouse\n\
+splitsail reload           read the settings again\n\
+splitsail quit             close Splitsail\n\n\
 --settings <folder>      keep the settings somewhere else";
 
 fn say(text: &str) {
-    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Tessera"), MB_OK | MB_ICONINFORMATION) };
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Splitsail"), MB_OK | MB_ICONINFORMATION) };
 }
 
 struct Args {
@@ -60,8 +60,8 @@ fn args() -> Option<Args> {
 
 fn main() {
     let Some(args) = args() else { return say(USAGE) };
-    // Kept until the program ends; it marks that Tessera is running.
-    let _mutex = unsafe { CreateMutexW(None, false, w!("Local\\Tessera.Running")) };
+    // Kept until the program ends; it marks that Splitsail is running.
+    let _mutex = unsafe { CreateMutexW(None, false, w!("Local\\Splitsail.Running")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         if let Some((command, value)) = args.command {
             unsafe {
@@ -76,13 +76,13 @@ fn main() {
     if args.command.is_some_and(|c| c.0 == 4) {
         return;
     }
-    let dir = args.settings.or_else(|| Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Tessera")));
+    let dir = args.settings.or_else(|| Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Splitsail")));
     let Some(dir) = dir else { return say("Windows did not say where settings belong (APPDATA is not set).") };
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return say(&format!("The settings folder could not be made:\n{}\n{e}", dir.display()));
     }
     if let Err(e) = run(dir, args.command) {
-        say(&format!("Tessera could not start.\n{e}"));
+        say(&format!("Splitsail could not start.\n{e}"));
     }
 }
 

@@ -1,4 +1,4 @@
-//! Tessera's own windows, its tray icon, and the queue of things that happened.
+//! Splitsail's own windows, its tray icon, and the queue of things that happened.
 //!
 //! Windows can call a window procedure in the middle of almost any other call.
 //! So the procedures here only add to a queue, and the main loop does the work.
@@ -7,7 +7,7 @@ use crate::editor::Mouse;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::Path;
-use tessera_core::geom::Rect;
+use splitsail_core::geom::Rect;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -17,11 +17,11 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
-pub const MAIN_CLASS: PCWSTR = w!("TesseraMain");
-const OVERLAY_CLASS: PCWSTR = w!("TesseraOverlay");
-const EDITOR_CLASS: PCWSTR = w!("TesseraEditor");
+pub const MAIN_CLASS: PCWSTR = w!("SplitsailMain");
+const OVERLAY_CLASS: PCWSTR = w!("SplitsailOverlay");
+const EDITOR_CLASS: PCWSTR = w!("SplitsailEditor");
 const WM_TRAY: u32 = WM_APP + 1;
-/// Sent by a second `tessera.exe` with a command on its command line.
+/// Sent by a second `splitsail.exe` with a command on its command line.
 pub const WM_COMMAND_LINE: u32 = WM_APP + 2;
 /// Command of test builds: plug pretend screens in or out while running.
 #[cfg(debug_assertions)]
@@ -152,11 +152,11 @@ pub fn start() -> Result<(HWND, HWND)> {
         TASKBAR_CREATED.set(RegisterWindowMessageW(w!("TaskbarCreated")));
         // An ordinary hidden window: message-only ones are not told about screen changes.
         let main = CreateWindowExW(
-            WS_EX_TOOLWINDOW, MAIN_CLASS, w!("Tessera"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance()), None,
+            WS_EX_TOOLWINDOW, MAIN_CLASS, w!("Splitsail"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance()), None,
         )?;
         let overlay = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-            OVERLAY_CLASS, w!("Tessera zones"), WS_POPUP, 0, 0, 1, 1, None, None, Some(instance()), None,
+            OVERLAY_CLASS, w!("Splitsail zones"), WS_POPUP, 0, 0, 1, 1, None, None, Some(instance()), None,
         )?;
         let hook = SetWinEventHook(
             EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, None, Some(on_drag), 0, 0,
@@ -174,7 +174,7 @@ pub fn editor_window(area: Rect) -> Result<HWND> {
     unsafe {
         CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-            EDITOR_CLASS, w!("Tessera layout editor"), WS_POPUP,
+            EDITOR_CLASS, w!("Splitsail layout editor"), WS_POPUP,
             area.l, area.t, area.w(), area.h(), None, None, Some(instance()), None,
         )
     }
@@ -191,31 +191,23 @@ fn copy_text(to: &mut [u16], s: &str) {
     }
 }
 
-/// Three tiles: the "Main and stack" layout.
+/// The program's own icon, in the size the tray wants.
 fn icon() -> HICON {
-    const N: i32 = 32;
-    let tiles = [
-        (Rect::new(2, 3, 18, 29), [0xFFu8, 0x6B, 0x2F, 0xFF]),
-        (Rect::new(20, 3, 30, 15), [0xE8, 0xB0, 0x8A, 0xFF]),
-        (Rect::new(20, 17, 30, 29), [0xB8, 0x58, 0x38, 0xFF]),
-    ];
-    let mut color = Vec::with_capacity((N * N * 4) as usize);
-    for y in 0..N {
-        for x in 0..N {
-            color.extend(tiles.iter().find(|t| t.0.contains(x, y)).map_or([0; 4], |t| t.1));
-        }
+    unsafe {
+        let (w, h) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+        // 1 is the number winresource gives the icon.
+        LoadImageW(Some(instance()), PCWSTR(1 as _), IMAGE_ICON, w, h, LR_DEFAULTCOLOR)
+            .map(|h| HICON(h.0))
+            .unwrap_or_default()
     }
-    let mask = [0u8; (N * N / 8) as usize];
-    unsafe { CreateIcon(Some(instance()), N, N, 1, 32, mask.as_ptr(), color.as_ptr()) }.unwrap_or_default()
 }
-
 fn add_tray_icon(hwnd: HWND) {
     thread_local!(static ICON: HICON = icon());
     let mut d = tray_data(hwnd);
     d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     d.uCallbackMessage = WM_TRAY;
     d.hIcon = ICON.with(|i| *i);
-    copy_text(&mut d.szTip, "Tessera");
+    copy_text(&mut d.szTip, "Splitsail");
     let _ = unsafe { Shell_NotifyIconW(NIM_ADD, &d) };
 }
 

@@ -1,8 +1,8 @@
 //! Questions about, and changes to, other programs' windows and the screens.
 
 use crate::screen::text;
-use tessera_core::geom::Rect;
-use tessera_core::screens::keep_inside;
+use splitsail_core::geom::Rect;
+use splitsail_core::screens::keep_inside;
 use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::System::Threading::*;

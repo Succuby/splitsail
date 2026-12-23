@@ -1,6 +1,6 @@
 //! Draws with Direct2D into a see-through window.
 
-use tessera_core::geom::Rect;
+use splitsail_core::geom::Rect;
 use windows::Win32::Foundation::{COLORREF, HWND, POINT, RECT, SIZE};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;

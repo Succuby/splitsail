@@ -1,0 +1,37 @@
+<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <radialGradient id="spSky__UID__" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#17346e"/><stop offset=".55" stop-color="#0a1838"/><stop offset="1" stop-color="#03060f"/></radialGradient>
+    <linearGradient id="spA__UID__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8dff"/><stop offset="1" stop-color="#1f4fd0"/></linearGradient>
+    <linearGradient id="spB__UID__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d3e5ff"/><stop offset="1" stop-color="#86b2ff"/></linearGradient>
+    <linearGradient id="spC__UID__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ea9ff"/><stop offset="1" stop-color="#3a6be0"/></linearGradient>
+    <linearGradient id="spHull__UID__" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d7db8"/><stop offset="1" stop-color="#1b2c55"/></linearGradient>
+    <linearGradient id="spRim__UID__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9e8ff"/><stop offset=".45" stop-color="#3f74ea"/><stop offset="1" stop-color="#081638"/></linearGradient>
+    <radialGradient id="spHalo__UID__"><stop offset="0" stop-color="#7fb0ff" stop-opacity=".5"/><stop offset="1" stop-color="#7fb0ff" stop-opacity="0"/></radialGradient>
+    <clipPath id="spClip__UID__"><circle cx="120" cy="120" r="97"/></clipPath>
+    <clipPath id="spSail__UID__"><path d="M67 62H173Q163 108 184 154Q120 136 56 154Q77 108 67 62Z"/></clipPath>
+  </defs>
+  <circle cx="120" cy="125" r="104" fill="#000" opacity=".35"/>
+  <circle cx="120" cy="120" r="104" fill="url(#spSky__UID__)"/>
+  <g clip-path="url(#spClip__UID__)">
+    <path class="lg-blink" d="M48 88h.01M194 82h.01M88 38h.01M158 36h.01M204 124h.01M36 128h.01" stroke="#dce9ff" stroke-width="4" stroke-linecap="round"/>
+    <circle class="lg-glow" cx="120" cy="106" r="78" fill="url(#spHalo__UID__)"/>
+    <path d="M120 34V176" stroke="#8fa9d8" stroke-width="6" stroke-linecap="round"/>
+    <path d="M122 36Q138 32 152 40Q138 46 122 50Z" fill="#fbbf24"/>
+    <path d="M58 58H182" stroke="#b7cbef" stroke-width="7" stroke-linecap="round"/>
+    <g clip-path="url(#spSail__UID__)">
+      <path d="M40 62H124V160H40Z" fill="url(#spA__UID__)"/>
+      <path d="M131 62H200V101H131Z" fill="url(#spB__UID__)"/>
+      <path d="M131 108H200V160H131Z" fill="url(#spC__UID__)"/>
+    </g>
+    <path d="M50 166H190Q182 192 158 194H82Q58 192 50 166Z" fill="url(#spHull__UID__)" stroke="#9fbdf0" stroke-opacity=".5" stroke-width="2"/>
+    <path d="M84 179h.01M108 179h.01M132 179h.01M156 179h.01" stroke="#fbbf24" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0 190H240V240H0Z" fill="#06142f"/>
+    <path class="lg-sea" d="M10 191Q24 185 38 191T66 191T94 191T122 191T150 191T178 191T206 191T234 191" fill="none" stroke="#5b8cff" stroke-width="3" opacity=".75"/>
+    <path d="M10 204Q24 199 38 204T66 204T94 204T122 204T150 204T178 204T206 204T234 204" fill="none" stroke="#5b8cff" stroke-width="1.8" opacity=".35"/>
+  </g>
+  <circle cx="120" cy="120" r="101" fill="none" stroke="#02060d" stroke-width="13" opacity=".55"/>
+  <circle cx="120" cy="120" r="103" fill="none" stroke="url(#spRim__UID__)" stroke-width="10"/>
+  <circle cx="120" cy="120" r="107.5" fill="none" stroke="#fff" stroke-width="1" opacity=".3"/>
+  <circle cx="120" cy="120" r="97.5" fill="none" stroke="#000" stroke-width="1.5" opacity=".6"/>
+  <path d="M38 92A86 86 0 0 1 104 36A110 110 0 0 0 38 92Z" fill="#fff" opacity=".13"/>
+</svg>

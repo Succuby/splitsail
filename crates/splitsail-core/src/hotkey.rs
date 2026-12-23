@@ -58,7 +58,7 @@ pub fn parse_mods(text: &str) -> Result<u32, String> {
 pub fn parse(text: &str) -> Result<Hotkey, String> {
     let (mods, last) = text.rsplit_once('+').ok_or_else(|| format!("\"{text}\" needs a modifier such as ctrl"))?;
     let last = last.trim().to_ascii_lowercase();
-    let key = key(&last).ok_or_else(|| format!("\"{last}\" is not a key Tessera knows"))?;
+    let key = key(&last).ok_or_else(|| format!("\"{last}\" is not a key Splitsail knows"))?;
     Ok(Hotkey { mods: parse_mods(mods)?, key })
 }
 
