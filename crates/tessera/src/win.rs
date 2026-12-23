@@ -1,83 +1,23 @@
 //! Questions about, and changes to, other programs' windows and the screens.
 
+use crate::screen::text;
 use tessera_core::geom::Rect;
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
+use tessera_core::screens::keep_inside;
+use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::*;
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, PCWSTR, PWSTR};
-
-#[derive(Clone, Debug)]
-pub struct Monitor {
-    pub handle: isize,
-    /// Stays the same when screens are unplugged and plugged in again.
-    pub id: String,
-    /// The screen without the taskbar.
-    pub work: Rect,
-    /// 1.0 at 100% scaling.
-    pub scale: f32,
-}
-
-impl Monitor {
-    pub fn px(&self, v: i32) -> i32 {
-        (v as f32 * self.scale).round() as i32
-    }
-}
+use windows::core::PWSTR;
 
 fn rect(r: RECT) -> Rect {
     Rect::new(r.left, r.top, r.right, r.bottom)
-}
-
-fn text(buf: &[u16]) -> String {
-    String::from_utf16_lossy(&buf[..buf.iter().position(|c| *c == 0).unwrap_or(buf.len())])
-}
-
-pub fn monitors() -> Vec<Monitor> {
-    unsafe extern "system" fn add(m: HMONITOR, _: HDC, _: *mut RECT, list: LPARAM) -> BOOL {
-        unsafe { (*(list.0 as *mut Vec<HMONITOR>)).push(m) };
-        true.into()
-    }
-    let mut handles: Vec<HMONITOR> = Vec::new();
-    unsafe {
-        let _ = EnumDisplayMonitors(None, None, Some(add), LPARAM(&mut handles as *mut _ as isize));
-        handles
-            .into_iter()
-            .filter_map(|m| {
-                let mut info = MONITORINFOEXW::default();
-                info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
-                GetMonitorInfoW(m, &mut info as *mut _ as *mut MONITORINFO).ok().ok()?;
-                let mut device = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
-                // 1 = EDD_GET_DEVICE_INTERFACE_NAME: ask for the id of the physical screen.
-                let found = EnumDisplayDevicesW(PCWSTR(info.szDevice.as_ptr()), 0, &mut device, 1).as_bool();
-                let id = text(if found { &device.DeviceID } else { &info.szDevice });
-                let (mut dx, mut dy) = (96, 96);
-                let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
-                Some(Monitor {
-                    handle: m.0 as isize,
-                    id,
-                    work: rect(info.monitorInfo.rcWork),
-                    scale: dx as f32 / 96.0,
-                })
-            })
-            .collect()
-    }
 }
 
 pub fn cursor() -> (i32, i32) {
     let mut p = POINT::default();
     let _ = unsafe { GetCursorPos(&mut p) };
     (p.x, p.y)
-}
-
-pub fn monitor_at((x, y): (i32, i32)) -> isize {
-    unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST).0 as isize }
-}
-
-pub fn monitor_of(hwnd: HWND) -> isize {
-    unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST).0 as isize }
 }
 
 pub fn key_down(key: VIRTUAL_KEY) -> bool {
@@ -184,9 +124,10 @@ pub fn resizing() -> bool {
     }
 }
 
-/// Moves a window so its visible part fills `to`. False if Windows refused,
+/// Moves a window so its visible part fills `to`. A window that refuses to be so
+/// small is kept on the screen, `area`. False if Windows refused,
 /// which happens for programs running as administrator.
-pub fn place(hwnd: HWND, to: Rect) -> bool {
+pub fn place(hwnd: HWND, to: Rect, area: Rect) -> bool {
     unsafe {
         if IsHungAppWindow(hwnd).as_bool() {
             return true;
@@ -214,6 +155,12 @@ pub fn place(hwnd: HWND, to: Rect) -> bool {
             if SetWindowPos(hwnd, None, r.l, r.t, r.w(), r.h(), SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER).is_err() {
                 return false;
             }
+        }
+        let got = visible_rect(hwnd);
+        let (outer, inside) = (window_rect(hwnd), keep_inside(got, area));
+        if got.w() > to.w() + 2 || got.h() > to.h() + 2 {
+            let (x, y) = (outer.l + inside.l - got.l, outer.t + inside.t - got.t);
+            let _ = SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         }
         true
     }

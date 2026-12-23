@@ -1,7 +1,8 @@
 //! The layout editor: covers the screen, and you cut it up with the mouse.
 
 use crate::gfx::{Canvas, LINE, NAVY, Painter, WHITE, alpha};
-use crate::win::{Monitor, key_down};
+use crate::screen::Monitor;
+use crate::win::key_down;
 use tessera_core::config::{Layout, Layouts};
 use tessera_core::geom::Rect;
 use tessera_core::layout::{Axis, Divider, Node};

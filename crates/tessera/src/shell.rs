@@ -23,6 +23,9 @@ const EDITOR_CLASS: PCWSTR = w!("TesseraEditor");
 const WM_TRAY: u32 = WM_APP + 1;
 /// Sent by a second `tessera.exe` with a command on its command line.
 pub const WM_COMMAND_LINE: u32 = WM_APP + 2;
+/// Command of test builds: plug pretend screens in or out while running.
+#[cfg(debug_assertions)]
+const PRETEND: usize = 99;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
@@ -33,6 +36,7 @@ pub enum Event {
     ScreensChanged,
     Tray,
     Edit,
+    Screens,
     Layout(usize),
     Reload,
     Quit,
@@ -66,14 +70,21 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     match msg {
         WM_TIMER => push(Event::Timer(wp.0)),
         WM_HOTKEY => push(Event::Hotkey(wp.0)),
-        WM_DISPLAYCHANGE => push(Event::ScreensChanged),
-        WM_SETTINGCHANGE if wp.0 as u32 == SPI_SETWORKAREA.0 => push(Event::ScreensChanged),
+        WM_DISPLAYCHANGE | WM_DPICHANGED => push(Event::ScreensChanged),
+        // Zoom and taskbar changes come as different settings, so look at any of them.
+        WM_SETTINGCHANGE => push(Event::ScreensChanged),
         WM_TRAY if matches!(lp.0 as u32, WM_LBUTTONUP | WM_RBUTTONUP) => push(Event::Tray),
         WM_COMMAND_LINE => match wp.0 {
             1 => push(Event::Edit),
             2 => push(Event::Layout(lp.0 as usize)),
             3 => push(Event::Reload),
             4 => push(Event::Quit),
+            5 => push(Event::Screens),
+            #[cfg(debug_assertions)]
+            PRETEND => {
+                crate::screen::pretend::COUNT.store(lp.0 as usize, std::sync::atomic::Ordering::Relaxed);
+                push(Event::ScreensChanged);
+            }
             _ => {}
         },
         WM_CLOSE => push(Event::Quit),

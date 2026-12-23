@@ -32,6 +32,8 @@ extend_window = "ctrl+alt+shift"
 # With 1 to 9: switch layout on the screen under the mouse.
 pick_layout = "win+ctrl+alt"
 edit_layouts = "win+ctrl+alt+e"
+# All screens: their size and zoom, and ready-made grids.
+screens = "win+ctrl+alt+s"
 always_on_top = "win+ctrl+t"
 "##;
 
@@ -75,6 +77,7 @@ pub struct Keys {
     pub extend_window: String,
     pub pick_layout: String,
     pub edit_layouts: String,
+    pub screens: String,
     pub always_on_top: String,
 }
 
@@ -85,6 +88,7 @@ impl Default for Keys {
             extend_window: "ctrl+alt+shift".into(),
             pick_layout: "win+ctrl+alt".into(),
             edit_layouts: "win+ctrl+alt+e".into(),
+            screens: "win+ctrl+alt+s".into(),
             always_on_top: "win+ctrl+t".into(),
         }
     }
@@ -139,6 +143,16 @@ impl Default for Layouts {
 impl Layouts {
     pub fn index_for(&self, screen: &str) -> usize {
         self.screens.get(screen).copied().filter(|&i| i < self.list.len()).unwrap_or(0)
+    }
+
+    /// The number of the layout with these zones. Adds it if there is none.
+    pub fn find_or_add(&mut self, name: String, tree: Node) -> usize {
+        // As text, so a layout read back from the file still counts as the same.
+        let text = tree.to_string();
+        self.list.iter().position(|l| l.tree.to_string() == text).unwrap_or_else(|| {
+            self.list.push(Layout { name, tree });
+            self.list.len() - 1
+        })
     }
 
     /// Deletes a layout and keeps the other screens on the one they had.
@@ -229,6 +243,17 @@ mod tests {
         let mut l = Layouts { screens: [("a".into(), 1), ("b".into(), 3)].into(), ..Default::default() };
         assert!(l.delete(1));
         assert_eq!((l.index_for("a"), l.index_for("b")), (0, 2));
+    }
+
+    #[test]
+    fn presets_are_added_once() {
+        let mut l = Layouts::default();
+        let thirds = Node::parse("cols(1, 1, 1)").unwrap();
+        assert_eq!(l.find_or_add("x".into(), thirds), 2);
+        let nine = Node::parse("rows(1: cols(1, 1, 1), 1: cols(1, 1, 1), 1: cols(1, 1, 1))").unwrap();
+        let n = l.find_or_add("Nine".into(), nine.clone());
+        let mut l = Layouts::from_toml(&l.to_toml()).unwrap();
+        assert_eq!(l.find_or_add("Nine".into(), nine), n);
     }
 
     #[test]

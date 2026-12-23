@@ -4,7 +4,13 @@
 //! It moves the mouse for a few seconds. Start Tessera with fresh settings first:
 //!   tessera --settings <empty folder>
 //!   cargo run -p tessera --example drag_check
+//!
+//! Several screens on one, in a debug build:
+//!   tessera --settings <folder> --pretend-screens 4
+//!   cargo run -p tessera --example drag_check -- <folder> 4
 
+use std::sync::atomic::{AtomicI32, Ordering};
+use tessera_core::{config::Layouts, geom::Rect};
 use std::{process::exit, thread::sleep, time::Duration};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -15,8 +21,17 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
+/// Like programs that refuse to get narrower than this.
+static MIN_WIDTH: AtomicI32 = AtomicI32::new(0);
+
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    unsafe { DefWindowProcW(h, m, w, l) }
+    unsafe {
+        let done = DefWindowProcW(h, m, w, l);
+        if m == WM_GETMINMAXINFO {
+            (*(l.0 as *mut MINMAXINFO)).ptMinTrackSize.x = MIN_WIDTH.load(Ordering::Relaxed).max(140);
+        }
+        done
+    }
 }
 
 fn send(input: INPUT) {
@@ -81,6 +96,68 @@ fn seen(h: HWND) -> [i32; 4] {
     [r.left, r.top, r.right, r.bottom]
 }
 
+/// Drops the window on every zone of every pretend screen.
+fn check_screens(h: HWND, folder: &str, count: usize, work: Rect, check: &mut dyn FnMut(&str, bool, String)) {
+    let layouts = Layouts::load(&std::path::Path::new(folder).join("layouts.toml")).unwrap();
+    let (w, half) = (work.w() / 2, work.h() / 2);
+    let part = |l, t, r, b| Rect::new(l * w, t * half, r * w, b * half).offset(work.l, work.t);
+    let screens = match count {
+        2 => vec![part(0, 0, 1, 2), part(1, 0, 2, 2)],
+        3 => vec![part(0, 0, 1, 1), part(0, 1, 1, 2), part(1, 0, 2, 2)],
+        _ => vec![part(0, 0, 1, 1), part(1, 0, 2, 1), part(0, 1, 1, 2), part(1, 1, 2, 2)],
+    };
+    let seen_rect = || { let s = seen(h); Rect::new(s[0], s[1], s[2], s[3]) };
+    for (i, area) in screens.iter().enumerate() {
+        let layout = &layouts.list[layouts.index_for(&format!("pretend-{}", i + 1))];
+        let gap = (8.0 * [1.0, 1.5, 1.25, 2.0][i] as f32).round() as i32;
+        let zones = layout.tree.zones(*area, gap);
+        let mut wrong = Vec::new();
+        for z in &zones {
+            // In a narrow zone the title bar is all buttons, with nothing left to grab.
+            unsafe { SetWindowPos(h, None, 500, 300, 640, 400, SWP_NOZORDER | SWP_NOACTIVATE).unwrap() };
+            drag(h, z.center(), &[VK_SHIFT], false);
+            if !z.grow(1).encloses(&seen_rect()) || !seen_rect().grow(1).encloses(z) {
+                wrong.push((*z, seen_rect()));
+            }
+        }
+        check(&format!("screen {}: {} \u{2192} {} zones filled", i + 1, layout.name, zones.len()), wrong.is_empty(), format!("{wrong:?}"));
+        MIN_WIDTH.store(500, Ordering::Relaxed);
+        unsafe { SetWindowPos(h, None, 500, 300, 640, 400, SWP_NOZORDER | SWP_NOACTIVATE).unwrap() };
+        drag(h, zones[zones.len() - 1].center(), &[VK_SHIFT], false);
+        let r = seen_rect();
+        check(&format!("screen {}: a window that is too wide stays on it", i + 1), r.w() > 450 && area.encloses(&r), format!("{r:?} in {area:?}"));
+        MIN_WIDTH.store(0, Ordering::Relaxed);
+    }
+    let first = &layouts.list[layouts.index_for("pretend-1")];
+    unsafe { SetWindowPos(h, None, 500, 300, 640, 400, SWP_NOZORDER | SWP_NOACTIVATE).unwrap() };
+    drag(h, first.tree.zones(screens[0], 8)[0].center(), &[VK_SHIFT], false);
+    let mut steps = 0;
+    while screens[0].encloses(&seen_rect()) && steps < 12 {
+        chord(&[VK_CONTROL, VK_MENU, VK_RIGHT]);
+        steps += 1;
+    }
+    let r = seen_rect();
+    check("Ctrl+Alt+Right walks on to the next screen", screens[1..].iter().any(|s| s.encloses(&r)), format!("{r:?}"));
+
+    let last = &layouts.list[layouts.index_for(&format!("pretend-{count}"))];
+    let gap = (8.0 * [1.0, 1.5, 1.25, 2.0][count - 1] as f32).round() as i32;
+    let zone = last.tree.zones(screens[count - 1], gap)[0];
+    let reset = || unsafe { SetWindowPos(h, None, 500, 300, 640, 400, SWP_NOZORDER | SWP_NOACTIVATE).unwrap() };
+    let plug = |n: isize| unsafe {
+        let main = FindWindowW(w!("TesseraMain"), None).unwrap();
+        PostMessageW(Some(main), WM_APP + 2, WPARAM(99), LPARAM(n)).unwrap();
+        sleep(Duration::from_millis(1200));
+    };
+    if count > 2 {
+        reset();
+        drag(h, zone.center(), &[VK_SHIFT], false);
+        plug(2);
+        reset(); // Windows moves windows off a screen that is gone.
+        plug(count as isize);
+        check("a window returns to its zone when its screen is back", zone.grow(1).encloses(&seen_rect()) && seen_rect().w() + 2 >= zone.w(), format!("{:?} want {zone:?}", seen_rect()));
+    }
+}
+
 fn main() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap();
@@ -135,6 +212,12 @@ fn main() {
         let size = |r: [i32; 4]| (r[2] - r[0], r[3] - r[1]);
         let original = size(seen(h));
         println!("work area {}x{}, scaling {}%", a.right - a.left, a.bottom - a.top, dpi * 100 / 96);
+
+        let args: Vec<String> = std::env::args().collect();
+        if let [_, folder, count] = &args[..] {
+            check_screens(h, folder, count.parse().unwrap(), Rect::new(a.left, a.top, a.right, a.bottom), &mut check);
+            exit(failed.min(1));
+        }
 
         drag(h, (a.left + quarter, mid), &[], false);
         check("plain drag leaves the size alone", size(seen(h)) == original, format!("{:?}", seen(h)));

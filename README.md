@@ -14,6 +14,14 @@ Tessera is written from scratch and contains none of its code.
 - Change the layout and the windows move along
 - Each screen has its own layout
 
+**Screens panel**
+- A map of every connected screen with its resolution, zoom and refresh rate
+- Equal grids in one click: 3, 5, 7, 9 or 15 zones, and 1, 2, 4, 6 or 8
+- Knows how much room each screen really has. It suggests a grid for new screens and
+  marks the ones whose zones would be too small
+- One grid for all screens, or another on each
+- Unplug a screen and plug it in again: it keeps its grid, and its windows go back
+
 **Layout editor**
 - Click a zone to split it, drag the lines, right-click to remove a zone
 - Lines are pulled to halves, thirds and quarters
@@ -30,6 +38,7 @@ Tessera is written from scratch and contains none of its code.
 | Ctrl+Alt+arrow | Move the window to the next zone, also across screens |
 | Ctrl+Alt+Shift+arrow | Stretch it over the next zone |
 | Win+Ctrl+Alt+1 to 9 | Switch layout |
+| Win+Ctrl+Alt+S | Screens panel |
 | Win+Ctrl+Alt+E | Layout editor |
 | Win+Ctrl+T | Always on top, on or off |
 
@@ -57,7 +66,9 @@ Tessera with the real mouse and keyboard.
 
 - Windows does not let a normal program move windows that run as administrator.
   Run Tessera as administrator for that
-- Not tried yet with more than one screen, or with scaling other than 100%
+- Several screens and other zooms are tested only with pretend screens on one real one:
+  `tessera --pretend-screens 4` in a debug build. Not tried yet with real ones
+- A program that refuses to be as small as its zone stays bigger, but is kept on its screen
 
 ## Compared with PowerToys
 

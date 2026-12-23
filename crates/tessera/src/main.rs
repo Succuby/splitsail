@@ -3,6 +3,8 @@
 mod app;
 mod editor;
 mod gfx;
+mod panel;
+mod screen;
 mod shell;
 mod win;
 
@@ -15,6 +17,7 @@ use windows::core::{HSTRING, w};
 
 const USAGE: &str = "tessera                  start, in the tray\n\
 tessera edit             open the layout editor\n\
+tessera screens          manage all screens\n\
 tessera layout <number>  switch layout on the screen under the mouse\n\
 tessera reload           read the settings again\n\
 tessera quit             close Tessera\n\n\
@@ -40,9 +43,15 @@ fn args() -> Option<Args> {
                 let n: isize = list.next()?.to_str()?.parse().ok()?;
                 out.command = Some((2, (1..=999).contains(&n).then_some(n - 1)?));
             }
+            "screens" => out.command = Some((5, 0)),
             "reload" => out.command = Some((3, 0)),
             "quit" => out.command = Some((4, 0)),
             "--settings" => out.settings = Some(list.next()?.into()),
+            #[cfg(debug_assertions)]
+            "--pretend-screens" => {
+                let n = list.next()?.to_str()?.parse().ok()?;
+                screen::pretend::COUNT.store(n, std::sync::atomic::Ordering::Relaxed);
+            }
             _ => return None,
         }
     }

@@ -2,7 +2,9 @@
 
 use crate::editor::{Editor, Mouse, Outcome};
 use crate::gfx::{Canvas, LINE, NAVY, WHITE, alpha};
-use crate::win::{self, Monitor};
+use crate::panel::{Ask, Panel};
+use crate::screen::{self, Monitor};
+use crate::win;
 use crate::{shell, shell::Event};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -17,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 const TIMER_DRAG: usize = 1;
 const TIMER_FLASH: usize = 2;
+const TIMER_SCREENS: usize = 3;
 const DIRS: [(Dir, VIRTUAL_KEY); 4] =
     [(Dir::Left, VK_LEFT), (Dir::Right, VK_RIGHT), (Dir::Up, VK_UP), (Dir::Down, VK_DOWN)];
 
@@ -42,6 +45,7 @@ enum Action {
     Extend(Dir),
     Layout(usize),
     Edit,
+    Screens,
     Pin,
 }
 
@@ -54,6 +58,7 @@ pub struct App {
     monitors: Vec<Monitor>,
     canvas: Canvas,
     editor: Option<Editor>,
+    panel: Option<Panel>,
     drag: Option<Drag>,
     snapped: HashMap<isize, Snapped>,
     pinned: Vec<isize>,
@@ -77,9 +82,10 @@ impl App {
             dir,
             config: Config::default(),
             layouts: Layouts::default(),
-            monitors: win::monitors(),
+            monitors: screen::measure(),
             canvas: Canvas::new()?,
             editor: None,
+            panel: None,
             drag: None,
             snapped: HashMap::new(),
             pinned: Vec::new(),
@@ -109,6 +115,7 @@ impl App {
                 problems.push(format!("layouts.toml was not used: {e}"));
             }
         }
+        self.adopt_screens(false);
         self.register_keys(&mut problems);
         if !problems.is_empty() {
             shell::notify(self.main, "Check the Tessera settings", &problems.join("\n"));
@@ -132,7 +139,7 @@ impl App {
         if let Some(m) = mods(&k.pick_layout) {
             wanted.extend((0..9).map(|i| (format!("{}+{}", k.pick_layout, i + 1), m, 0x31 + i as u32, Action::Layout(i))));
         }
-        for (text, action) in [(&k.edit_layouts, Action::Edit), (&k.always_on_top, Action::Pin)] {
+        for (text, action) in [(&k.edit_layouts, Action::Edit), (&k.screens, Action::Screens), (&k.always_on_top, Action::Pin)] {
             match hotkey::parse(text) {
                 Ok(h) => wanted.push((text.clone(), h.mods, h.key, action)),
                 Err(e) => problems.push(e),
@@ -164,27 +171,30 @@ impl App {
                     self.hide_overlay();
                 }
             }
+            Event::Timer(TIMER_SCREENS) if self.drag.is_none() => {
+                self.stop_timer(TIMER_SCREENS);
+                self.look_at_screens();
+            }
             Event::Timer(_) => {}
             Event::Hotkey(id) => match self.keys.get(id).copied() {
                 Some(Action::Move(d)) => self.keyboard(d, false),
                 Some(Action::Extend(d)) => self.keyboard(d, true),
                 Some(Action::Layout(i)) => self.pick_layout(i),
                 Some(Action::Edit) => self.edit(),
+                Some(Action::Screens) => self.screens_panel(),
                 Some(Action::Pin) => self.pin(),
                 None => {}
             },
-            Event::ScreensChanged => {
-                self.monitors = win::monitors();
-                if self.editor.is_some() {
-                    self.close_editor();
-                }
-                self.follow(None);
-            }
+            // Windows sends several of these and moves windows around meanwhile, so wait for quiet.
+            Event::ScreensChanged => self.timer(TIMER_SCREENS, 500),
             Event::Tray => return self.menu(),
             Event::Edit => self.edit(),
+            Event::Screens => self.screens_panel(),
             Event::Layout(i) => self.pick_layout(i),
             Event::Reload => self.reload(),
             Event::Quit => return false,
+            Event::Mouse(kind, x, y) if self.panel.is_some() => self.panel_event(|p, s| p.mouse(kind, x, y, s)),
+            Event::Key(k) if self.panel.is_some() => self.panel_event(|p, s| p.key(VIRTUAL_KEY(k), s)),
             Event::Mouse(kind, x, y) => self.editor_event(|e| e.mouse(kind, x, y), kind == Mouse::Down, kind == Mouse::Up),
             Event::Key(k) => self.editor_event(|e| e.key(VIRTUAL_KEY(k)), false, false),
             Event::Char(c) => self.editor_event(
@@ -218,16 +228,125 @@ impl App {
         self.monitors.iter().find(|m| m.handle == handle).or(self.monitors.first())
     }
 
+    /// The screen a point is on, or the nearest one.
+    fn screen_at(&self, (x, y): (i32, i32)) -> Option<&Monitor> {
+        self.monitors.iter().min_by_key(|m| m.full.distance2(x, y))
+    }
+
     fn zones(&self, m: &Monitor) -> Vec<Rect> {
         self.layouts.list[self.layouts.index_for(&m.id)].tree.zones(m.work, m.px(self.config.zones.gap))
+    }
+
+    // Screens
+
+    /// Measures the screens again and acts if anything about them changed.
+    fn look_at_screens(&mut self) {
+        let now = screen::measure();
+        if now.is_empty() || now == self.monitors {
+            return;
+        }
+        self.monitors = now;
+        self.close_editor();
+        self.adopt_screens(true);
+        self.follow(None);
+        if let Some(p) = self.panel.take() {
+            let _ = unsafe { DestroyWindow(p.hwnd) };
+            self.screens_panel();
+            if let Some(new) = self.panel.as_mut().filter(|_| self.monitors.iter().any(|m| m.id == p.selected)) {
+                new.selected = p.selected;
+            }
+            self.paint_panel();
+        }
+    }
+
+    /// Gives screens Tessera has not seen before a grid that suits them.
+    fn adopt_screens(&mut self, tell: bool) {
+        let mut new = Vec::new();
+        for m in &self.monitors {
+            if !self.layouts.screens.contains_key(&m.id) {
+                let grid = m.shape().suggest();
+                let index = self.layouts.find_or_add(grid.name(), grid.tree());
+                self.layouts.screens.insert(m.id.clone(), index);
+                new.push(format!("{}, {}: {}", m.name, m.size_text(), self.layouts.list[index].name));
+            }
+        }
+        if !new.is_empty() {
+            self.save_layouts();
+            if tell {
+                shell::notify(self.main, "New screen", &new.join("\n"));
+            }
+        }
+    }
+
+    fn screens_panel(&mut self) {
+        if let Some(p) = &self.panel {
+            let _ = unsafe { SetForegroundWindow(p.hwnd) };
+            return;
+        }
+        if self.editor.is_some() || self.drag.is_some() {
+            return;
+        }
+        self.look_at_screens();
+        let Some(m) = self.screen_at(win::cursor()).cloned() else { return };
+        let Ok(hwnd) = shell::editor_window(m.work) else { return };
+        self.panel = Some(Panel::new(hwnd, m, self.accent()));
+        self.paint_panel();
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+
+    fn paint_panel(&mut self) {
+        if let Some(p) = &self.panel {
+            p.paint(&mut self.canvas, &self.monitors, &self.layouts);
+        }
+    }
+
+    fn close_panel(&mut self) {
+        if let Some(p) = self.panel.take() {
+            let _ = unsafe { DestroyWindow(p.hwnd) };
+        }
+    }
+
+    fn panel_event(&mut self, f: impl FnOnce(&mut Panel, &[Monitor]) -> Ask) {
+        let Some(p) = &mut self.panel else { return };
+        let ask = f(p, &self.monitors);
+        let id = p.selected.clone();
+        let (now, count) = (self.layouts.index_for(&id), self.layouts.list.len());
+        let index = match ask {
+            Ask::Nothing => return self.paint_panel(),
+            Ask::Close => return self.close_panel(),
+            Ask::Edit => {
+                self.close_panel();
+                if let Some(m) = self.monitors.iter().find(|m| m.id == id).cloned() {
+                    self.edit_on(m);
+                }
+                return;
+            }
+            Ask::Grid(g) => self.layouts.find_or_add(g.name(), g.tree()),
+            Ask::Previous => (now + count - 1) % count,
+            Ask::Next => (now + 1) % count,
+            Ask::UseOnAll => now,
+        };
+        for m in &self.monitors {
+            if ask == Ask::UseOnAll || m.id == id {
+                self.layouts.screens.insert(m.id.clone(), index);
+            }
+        }
+        self.save_layouts();
+        self.follow((ask != Ask::UseOnAll).then_some(id.as_str()));
+        self.paint_panel();
     }
 
     // Dragging with the mouse
 
     fn drag_start(&mut self, hwnd: HWND) {
-        if self.editor.is_some() || !win::manageable(hwnd, &self.config.zones.exclude) {
+        if self.editor.is_some() || self.panel.is_some() || !win::manageable(hwnd, &self.config.zones.exclude) {
             return;
         }
+        // Not every change of zoom is announced, so measure before it matters.
+        self.look_at_screens();
         if win::resizing() {
             self.snapped.remove(&raw(hwnd));
             return;
@@ -258,7 +377,7 @@ impl App {
 
     fn pick_at_mouse(&self, drag: &mut Drag) -> Option<(isize, Vec<usize>)> {
         let (x, y) = win::cursor();
-        let m = self.monitor(win::monitor_at((x, y)))?;
+        let m = self.screen_at((x, y))?;
         let zones = self.zones(m);
         let mut picked = select::at_point(&zones, x, y, m.px(self.config.zones.reach));
         if win::key_down(VK_CONTROL) {
@@ -305,8 +424,8 @@ impl App {
     fn snap(&mut self, hwnd: HWND, screen: isize, zones: Vec<usize>, old_size: (i32, i32)) {
         let Some(m) = self.monitor(screen) else { return };
         let Some(to) = select::bounds(&self.zones(m), &zones) else { return };
-        let screen = m.id.clone();
-        if !win::place(hwnd, to) {
+        let (screen, area) = (m.id.clone(), m.work);
+        if !win::place(hwnd, to, area) {
             shell::notify(
                 self.main,
                 "Windows did not let Tessera move that window",
@@ -322,10 +441,10 @@ impl App {
 
     fn keyboard(&mut self, dir: Dir, extend: bool) {
         let hwnd = unsafe { GetForegroundWindow() };
-        if self.editor.is_some() || self.drag.is_some() || !win::manageable(hwnd, &self.config.zones.exclude) {
+        if self.editor.is_some() || self.panel.is_some() || self.drag.is_some() || !win::manageable(hwnd, &self.config.zones.exclude) {
             return;
         }
-        let Some(home) = self.monitor(win::monitor_of(hwnd)) else { return };
+        let Some(home) = self.screen_at(win::visible_rect(hwnd).center()) else { return };
         let home_zones = self.zones(home);
         let zoomed = unsafe { IsZoomed(hwnd).as_bool() };
         let known = self.snapped.get(&raw(hwnd)).filter(|s| s.screen == home.id && !zoomed);
@@ -360,8 +479,8 @@ impl App {
     // Layouts
 
     fn pick_layout(&mut self, index: usize) {
-        let Some(m) = self.monitor(win::monitor_at(win::cursor())) else { return };
-        if index >= self.layouts.list.len() || self.editor.is_some() {
+        let Some(m) = self.screen_at(win::cursor()) else { return };
+        if index >= self.layouts.list.len() || self.editor.is_some() || self.panel.is_some() {
             return;
         }
         let (id, screen) = (m.id.clone(), m.handle);
@@ -396,13 +515,13 @@ impl App {
             s.zones.iter_mut().for_each(|z| *z = (*z).min(zones.len() - 1));
             s.zones.dedup();
             if let Some(to) = select::bounds(&zones, &s.zones) {
-                moves.push((*h, to));
+                moves.push((*h, to, m.work));
             }
         }
-        for (h, to) in moves {
+        for (h, to, area) in moves {
             let hwnd = handle(h);
             if unsafe { !IsIconic(hwnd).as_bool() && !IsZoomed(hwnd).as_bool() } {
-                win::place(hwnd, to);
+                win::place(hwnd, to, area);
             }
         }
     }
@@ -439,7 +558,13 @@ impl App {
             let _ = unsafe { SetForegroundWindow(e.hwnd) };
             return;
         }
-        let Some(m) = self.monitor(win::monitor_at(win::cursor())).cloned() else { return };
+        self.close_panel();
+        if let Some(m) = self.screen_at(win::cursor()).cloned() {
+            self.edit_on(m);
+        }
+    }
+
+    fn edit_on(&mut self, m: Monitor) {
         let Ok(hwnd) = shell::editor_window(m.work) else { return };
         let editor = Editor::new(hwnd, m, self.layouts.clone(), self.config.zones.gap, self.accent());
         editor.paint(&mut self.canvas);
@@ -494,7 +619,7 @@ impl App {
             self.pinned.push(raw(hwnd));
         }
         let (area, accent) = (win::visible_rect(hwnd), self.accent());
-        let s = self.monitor(win::monitor_of(hwnd)).map_or(1.0, |m| m.scale);
+        let s = self.screen_at(win::visible_rect(hwnd).center()).map_or(1.0, |m| m.scale);
         let label = if on { "On top" } else { "Not on top" };
         let _ = self.canvas.paint(self.overlay, area, |p| {
             let all = Rect::new(0, 0, area.w(), area.h());
@@ -523,12 +648,14 @@ impl App {
         const SETTINGS: usize = 3;
         const RELOAD: usize = 4;
         const QUIT: usize = 5;
+        const SCREENS: usize = 6;
         const LAYOUT: usize = 100;
-        let current = self.monitor(win::monitor_at(win::cursor())).map(|m| self.layouts.index_for(&m.id));
+        let current = self.screen_at(win::cursor()).map(|m| self.layouts.index_for(&m.id));
         let mut items: Vec<(usize, String, bool)> =
             self.layouts.list.iter().enumerate().map(|(i, l)| (LAYOUT + i, l.name.clone(), Some(i) == current)).collect();
         items.extend([
             (0, String::new(), false),
+            (SCREENS, "Screens and grids…".into(), false),
             (EDIT, "Edit layouts…".into(), false),
             (0, String::new(), false),
             (AWAKE, "Keep the PC awake".into(), self.awake),
@@ -539,6 +666,7 @@ impl App {
         ]);
         match shell::popup_menu(self.main, &items) {
             EDIT => self.edit(),
+            SCREENS => self.screens_panel(),
             AWAKE => self.set_awake(!self.awake),
             SETTINGS => shell::open_folder(&self.dir),
             RELOAD => self.reload(),

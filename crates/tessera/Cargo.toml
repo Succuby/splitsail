@@ -11,6 +11,7 @@ tessera-core.workspace = true
 version = "0.62.2"
 features = [
     "Foundation_Numerics",
+    "Win32_Devices_Display",
     "Win32_Foundation",
     "Win32_Graphics_Direct2D",
     "Win32_Graphics_Direct2D_Common",
