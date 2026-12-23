@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/tessera-core", "crates/tessera"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+tessera-core = { path = "crates/tessera-core" }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

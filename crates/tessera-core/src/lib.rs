@@ -1,0 +1,7 @@
+//! Everything in Tessera that needs no Windows calls, so it can be tested alone.
+
+pub mod config;
+pub mod geom;
+pub mod hotkey;
+pub mod layout;
+pub mod select;
